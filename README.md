@@ -1,42 +1,79 @@
 # SelectionColorChanger
 
-A PowerShell + WPF desktop utility (**Selection Studio**) for viewing and customizing the Windows selection rectangle fill and outline colors. It stores the selected RGB values in `HKCU\Control Panel\Colors` (`HotTrackingColor` and `Hilight`) and applies them to the current Windows session with `SetSysColors`.
+A pair of single-file PowerShell desktop utilities for changing the Windows selection fill and outline colors.
 
-> **Note:** This script was created with the help of **Gemini** and **ChatGPT**.
+Both editions update the current user's `HKCU\\Control Panel\\Colors` values (`HotTrackingColor` and `Hilight`) and apply the corresponding Win32 system color slots with `SetSysColors`.
+
+> **Development transparency:** AI assistance was used during development, including OpenAI Codex and ChatGPT. The code is maintained and reviewed as part of this project.
+
+## Editions
+
+| Script | UI technology | PowerShell | Intended systems |
+|---|---|---:|---|
+| `SelectionColorChanger.ps1` | WPF + classic Windows Forms ColorDialog | 5.1+ | Windows 10 / 11 |
+| `SelectionColorChanger.WinUI3.ps1` | WinUI 3 ColorPicker | 7.0+ | Windows 10 22H2 (build 19045) / 11 |
+
+### Classic edition
+
+The classic edition is the lightweight compatibility option. It keeps the WPF interface and uses the standard Windows color dialog.
+
+**Requirements**
+- Windows 10 or Windows 11
+- Windows PowerShell 5.1+
+- STA mode
+
+Run it with:
+
+```powershell
+powershell.exe -STA -File .\\SelectionColorChanger.ps1
+```
+
+### WinUI 3 edition
+
+The modern edition uses the native WinUI 3 `ColorPicker` control, including its ring spectrum and built-in color input controls.
+
+The C# application source and project definition are embedded in `SelectionColorChanger.WinUI3.ps1`. On first launch, the script creates a build workspace under:
+
+```text
+%LOCALAPPDATA%\\SelectionColorChanger\\WinUI3
+```
+
+It restores and builds a self-contained WinUI 3 application, then caches the result there. No separate C# source file, project file, DLL, or EXE needs to be downloaded from this repository.
+
+**Requirements**
+- Windows 10 22H2 (build 19045) or Windows 11
+- PowerShell 7
+- .NET 8 SDK (needed to build the embedded application on first launch)
+- Internet access on first launch to restore the Windows App SDK NuGet package
+
+Run it with:
+
+```powershell
+pwsh -File .\\SelectionColorChanger.WinUI3.ps1
+```
+
+The first launch takes longer because the application is built and its dependencies are restored. Later launches use the cached application.
 
 ## Features
 
-- **Dark-Mode WPF Interface:** Styled with XAML resources and immersive dark title bar support (`DwmSetWindowAttribute`).
-- **Separate Fill & Outline Controls:**
-  - **Selection Color (Fill):** Maps to `HotTrackingColor` (`COLOR_HOTLIGHT`), defaulting to `#0066CC` (`0 102 204`).
-  - **Selection Outline (Border):** Maps to `Hilight` (`COLOR_HIGHLIGHT`), defaulting to `#0078D7` (`0 120 215`).
-- **System Color Picker:** Uses `System.Windows.Forms.ColorDialog` with full color selection and live HEX/RGB readouts.
-- **Live System Apply:** Writes RGB values to the current user's registry and calls `SetSysColors`. Windows broadcasts `WM_SYSCOLORCHANGE` and repaints affected visible windows as part of that API call.
-- **Error Reporting:** Checks the native API result and reports Win32 errors instead of showing a successful apply message when Windows rejects the change.
-- **Reset & Cancel Actions:** Reset to Windows defaults, discard unsaved edits on cancel, or track unsaved changes in the status bar.
+- Separate **Selection Color** (fill) and **Selection Outline** controls.
+- HEX and RGB readouts.
+- Reset to the project's default colors:
+  - Fill: `#0066CC` (`0 102 204`)
+  - Outline: `#0078D7` (`0 120 215`)
+- Apply changes to the current Windows session.
+- Cancel without applying pending changes.
+- Error reporting when registry writes or native system-color application fail.
 
-## Requirements
+## System color mapping
 
-- Windows with PowerShell 5.1+
-- STA (Single-Threaded Apartment) mode (required for WPF and Windows Forms dialogs)
+| UI setting | Registry value | Win32 system color |
+|---|---|---|
+| Selection Color (fill) | `HotTrackingColor` | `COLOR_HOTLIGHT` |
+| Selection Outline | `Hilight` | `COLOR_HIGHLIGHT` |
 
-## Usage
-
-Run the script in STA mode from PowerShell:
-
-```powershell
-powershell.exe -STA -File .\SelectionColorChanger.ps1
-
-```
-
-1. Adjust **Selection Color** and/or **Selection Outline** using **Change Color...**.
-2. Click **Apply** to save to the registry and trigger system color updates.
-3. Click **Reset** to restore default colors (`#0066CC` and `#0078D7`) in the editor, or **Cancel** to revert unsaved changes and close.
-
-> **System-wide effect:** `COLOR_HOTLIGHT` is the Win32 system color for hyperlinks, while `COLOR_HIGHLIGHT` is used for selected UI elements. Changing these system color slots may affect other applications too; this utility does not scope the colors exclusively to File Explorer's selection rectangle.
-
-> Some applications or UI surfaces may only pick up system color changes after restarting `explorer.exe` or signing back in.
+**Important:** These are Windows system color slots, not Explorer-only settings. Other applications may use them for hyperlinks or selected UI elements. Some applications may need to be restarted before their appearance updates.
 
 ## Disclaimer
 
-This tool modifies `HKCU\Control Panel\Colors` and calls Win32 system color APIs. Use it at your own risk and verify your desired colors before applying.
+This utility changes values in the current user's registry and calls the Win32 `SetSysColors` API. Review the selected colors before applying them.
