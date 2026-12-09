@@ -39,6 +39,14 @@ Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 
+# Add-Type's C# compiler does not automatically reference already-loaded WPF
+# assemblies on Windows PowerShell 5.1. Pass their actual assembly paths.
+$wheelReferences = @(
+    [System.ComponentModel.Component].Assembly.Location
+    [System.Windows.Media.Imaging.BitmapSource].Assembly.Location
+    [System.Windows.Point].Assembly.Location
+)
+
 $wheelSource = @"
 using System;
 using System.Windows.Media;
@@ -101,7 +109,7 @@ public static class SelectionStudioColorWheel {
 "@
 
 if (-not ('SelectionStudioColorWheel' -as [type])) {
-    Add-Type -TypeDefinition $wheelSource -Language CSharp -ErrorAction Stop
+    Add-Type -TypeDefinition $wheelSource -Language CSharp -ReferencedAssemblies $wheelReferences -ErrorAction Stop
 }
 
 if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
