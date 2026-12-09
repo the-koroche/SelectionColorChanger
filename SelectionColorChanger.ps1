@@ -65,6 +65,60 @@ Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 
+$wheelSource = @"
+using System;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+public static class SelectionStudioColorWheel {
+    public static BitmapSource Create(int size) {
+        int stride = size * 4;
+        byte[] pixels = new byte[size * stride];
+        double center = (size - 1) / 2.0;
+        double radius = center - 1.0;
+
+        for (int y = 0; y < size; y++) {
+            double dy = y - center;
+            for (int x = 0; x < size; x++) {
+                double dx = x - center;
+                double distance = Math.Sqrt(dx * dx + dy * dy);
+                if (distance > radius) continue;
+
+                double hue = (Math.Atan2(dy, dx) * 180.0 / Math.PI + 360.0) % 360.0;
+                double saturation = Math.Min(1.0, distance / radius);
+                double chroma = saturation;
+                double section = hue / 60.0;
+                double secondary = chroma * (1.0 - Math.Abs((section % 2.0) - 1.0));
+                double red = 0, green = 0, blue = 0;
+
+                if (section < 1) { red = chroma; green = secondary; }
+                else if (section < 2) { red = secondary; green = chroma; }
+                else if (section < 3) { green = chroma; blue = secondary; }
+                else if (section < 4) { green = secondary; blue = chroma; }
+                else if (section < 5) { red = secondary; blue = chroma; }
+                else { red = chroma; blue = secondary; }
+
+                int offset = y * stride + x * 4;
+                pixels[offset] = (byte)Math.Round(blue * 255.0);
+                pixels[offset + 1] = (byte)Math.Round(green * 255.0);
+                pixels[offset + 2] = (byte)Math.Round(red * 255.0);
+                pixels[offset + 3] = 255;
+            }
+        }
+
+        BitmapSource bitmap = BitmapSource.Create(
+            size, size, 96, 96, PixelFormats.Bgra32, null, pixels, stride
+        );
+        bitmap.Freeze();
+        return bitmap;
+    }
+}
+"@
+
+if (-not ('SelectionStudioColorWheel' -as [type])) {
+    Add-Type -TypeDefinition $wheelSource -Language CSharp -ErrorAction Stop
+}
+
 if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
     Write-Error "Run this script in STA mode: powershell.exe -STA -File `"$PSCommandPath`""
     exit 1
@@ -568,47 +622,14 @@ function Convert-WpfColorToHsv {
 
 function New-ColorWheelBitmap {
     param([int]$Size = 224)
-
-    $pixels = New-Object 'int[]' ($Size * $Size)
-    $center = ($Size - 1) / 2.0
-    $radius = $center - 1.0
-
-    for ($y = 0; $y -lt $Size; $y++) {
-        for ($x = 0; $x -lt $Size; $x++) {
-            $dx = $x - $center
-            $dy = $y - $center
-            $distance = [Math]::Sqrt(($dx * $dx) + ($dy * $dy))
-            if ($distance -le $radius) {
-                $hue = ([Math]::Atan2($dy, $dx) * 180.0 / [Math]::PI + 360.0) % 360.0
-                $saturation = [Math]::Min(1.0, $distance / $radius)
-                $color = Convert-HsvToWpfColor -Hue $hue -Saturation $saturation -Value 1.0
-                $pixels[($y * $Size) + $x] = -16777216 -bor
-                    ($color.R -shl 16) -bor
-                    ($color.G -shl 8) -bor
-                    $color.B
-            }
-        }
-    }
-
-    $bitmap = [System.Windows.Media.Imaging.WriteableBitmap]::new(
-        $Size, $Size, 96, 96, [System.Windows.Media.PixelFormats]::Bgra32, $null
-    )
-    $bitmap.Lock()
-    try {
-        [Runtime.InteropServices.Marshal]::Copy($pixels, 0, $bitmap.BackBuffer, $pixels.Length)
-        $bitmap.AddDirtyRect([System.Windows.Int32Rect]::new(0, 0, $Size, $Size))
-    }
-    finally {
-        $bitmap.Unlock()
-    }
-
-    return $bitmap
+    return [SelectionStudioColorWheel]::Create($Size)
 }
 
 function Invoke-WpfColorPicker {
     param(
         [System.Windows.Media.Color]$InitialWpfColor,
-        [System.Windows.Window]$OwnerWindow
+        [System.Windows.Window]$OwnerWindow,
+        [scriptblock]$PreviewCallback
     )
 
     [xml]$pickerXaml = @"
@@ -616,9 +637,9 @@ function Invoke-WpfColorPicker {
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Choose Color"
         Width="570"
-        Height="430"
+        Height="475"
         MinWidth="570"
-        MinHeight="430"
+        MinHeight="475"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Background="#1E1E1E"
@@ -676,14 +697,22 @@ function Invoke-WpfColorPicker {
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" HorizontalAlignment="Center">
-                <Canvas x:Name="WheelCanvas" Width="224" Height="224">
+                <Canvas x:Name="WheelCanvas" Width="224" Height="224" Background="Transparent">
                     <Image x:Name="WheelImage" Width="224" Height="224" IsHitTestVisible="False"/>
                     <Ellipse x:Name="WheelMarker" Width="14" Height="14"
                              Stroke="White" StrokeThickness="2" Fill="#22000000"
                              IsHitTestVisible="False"/>
                 </Canvas>
+                <TextBlock Text="HUE" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                           Margin="0,7,0,1" HorizontalAlignment="Left"/>
+                <Slider x:Name="HueSlider" Width="224" Minimum="0" Maximum="360"
+                        Value="0" TickFrequency="1" IsSnapToTickEnabled="False"/>
+                <TextBlock Text="SATURATION" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                           Margin="0,4,0,1" HorizontalAlignment="Left"/>
+                <Slider x:Name="SaturationSlider" Width="224" Minimum="0" Maximum="1"
+                        Value="1" TickFrequency="0.01" IsSnapToTickEnabled="False"/>
                 <TextBlock Text="VALUE" FontSize="10" Foreground="{StaticResource MutedBrush}"
-                           Margin="0,9,0,3" HorizontalAlignment="Left"/>
+                           Margin="0,4,0,1" HorizontalAlignment="Left"/>
                 <Slider x:Name="ValueSlider" Width="224" Minimum="0" Maximum="1"
                         Value="1" TickFrequency="0.01" IsSnapToTickEnabled="False"/>
             </StackPanel>
@@ -780,6 +809,8 @@ function Invoke-WpfColorPicker {
     $wheelCanvas = $pickerWindow.FindName('WheelCanvas')
     $wheelImage = $pickerWindow.FindName('WheelImage')
     $wheelMarker = $pickerWindow.FindName('WheelMarker')
+    $hueSlider = $pickerWindow.FindName('HueSlider')
+    $saturationSlider = $pickerWindow.FindName('SaturationSlider')
     $valueSlider = $pickerWindow.FindName('ValueSlider')
     $oldColorBrush = $pickerWindow.FindName('OldColorBrush')
     $newColorBrush = $pickerWindow.FindName('NewColorBrush')
@@ -815,11 +846,9 @@ function Invoke-WpfColorPicker {
     }
 
     function Set-PickerColor {
-        param(
-            [System.Windows.Media.Color]$Color,
-            [bool]$UpdateSlider = $true
-        )
+        param([System.Windows.Media.Color]$Color)
 
+        $script:PickerContext.Updating = $true
         $script:PickerContext.Color = $Color
         $hsv = Convert-WpfColorToHsv -Color $Color
         $script:PickerContext.Hue = [double]$hsv.H
@@ -835,20 +864,34 @@ function Invoke-WpfColorPicker {
         $brightnessBox.Text = $script:PickerContext.Value.ToString('0.000', [Globalization.CultureInfo]::InvariantCulture)
         $hexBox.Text = Convert-WpfColorToHexString -Color $Color
 
-        $fullValueColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation $script:PickerContext.Saturation -Value 1.0
+        $fullValueColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation 1.0 -Value 1.0
+        $saturationColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation 1.0 -Value $script:PickerContext.Value
+        $hueStops = [System.Windows.Media.GradientStopCollection]::new()
+        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Red, 0.0))
+        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Yellow, 1.0 / 6.0))
+        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Lime, 2.0 / 6.0))
+        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Cyan, 3.0 / 6.0))
+        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Blue, 4.0 / 6.0))
+        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Magenta, 5.0 / 6.0))
+        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Red, 1.0))
+        $hueSlider.Background = [System.Windows.Media.LinearGradientBrush]::new($hueStops, 0.0)
+        $saturationSlider.Background = [System.Windows.Media.LinearGradientBrush]::new(
+            [System.Windows.Media.Colors]::Gray, $saturationColor,
+            [System.Windows.Point]::new(0, 0), [System.Windows.Point]::new(1, 0)
+        )
         $valueSlider.Background = [System.Windows.Media.LinearGradientBrush]::new(
-            [System.Windows.Media.Colors]::Black,
-            $fullValueColor,
-            [System.Windows.Point]::new(0, 0),
-            [System.Windows.Point]::new(1, 0)
+            [System.Windows.Media.Colors]::Black, $fullValueColor,
+            [System.Windows.Point]::new(0, 0), [System.Windows.Point]::new(1, 0)
         )
 
+        $hueSlider.Value = $script:PickerContext.Hue
+        $saturationSlider.Value = $script:PickerContext.Saturation
+        $valueSlider.Value = $script:PickerContext.Value
         Set-PickerMarker
+        $script:PickerContext.Updating = $false
 
-        if ($UpdateSlider) {
-            $script:PickerContext.Updating = $true
-            $valueSlider.Value = $script:PickerContext.Value
-            $script:PickerContext.Updating = $false
+        if ($null -ne $PreviewCallback) {
+            & $PreviewCallback $Color
         }
     }
 
@@ -942,10 +985,22 @@ function Invoke-WpfColorPicker {
         }
     })
 
+    $hueSlider.Add_ValueChanged({
+        if (-not $script:PickerContext.Updating) {
+            $script:PickerContext.Hue = [double]$hueSlider.Value
+            Set-PickerColor -Color (Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation $script:PickerContext.Saturation -Value $script:PickerContext.Value)
+        }
+    })
+    $saturationSlider.Add_ValueChanged({
+        if (-not $script:PickerContext.Updating) {
+            $script:PickerContext.Saturation = [double]$saturationSlider.Value
+            Set-PickerColor -Color (Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation $script:PickerContext.Saturation -Value $script:PickerContext.Value)
+        }
+    })
     $valueSlider.Add_ValueChanged({
         if (-not $script:PickerContext.Updating) {
             $script:PickerContext.Value = [double]$valueSlider.Value
-            Set-PickerColor -Color (Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation $script:PickerContext.Saturation -Value $script:PickerContext.Value) -UpdateSlider:$false
+            Set-PickerColor -Color (Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation $script:PickerContext.Saturation -Value $script:PickerContext.Value)
         }
     })
 
@@ -955,6 +1010,123 @@ function Invoke-WpfColorPicker {
     foreach ($field in @($hueBox, $saturationBox, $brightnessBox)) {
         $field.Add_LostFocus({ Update-PickerFromNumericFields -Mode 'HSV' })
     }
+    $hexBox.Add_TextChanged({
+        if (-not $script:PickerContext.Updating -and $hexBox.Text -match '^#?([0-9A-Fa-f]{6})
+
+    $acceptPickerButton.Add_Click({
+        $pickerWindow.DialogResult = $true
+    })
+
+    $pickerWindow.Add_Loaded({
+        Enable-DarkTitleBar -TargetWindow $pickerWindow
+    })
+
+    Set-PickerColor -Color $InitialWpfColor
+    $dialogResult = $pickerWindow.ShowDialog()
+
+    $resultColor = $script:PickerContext.Color
+    if ($dialogResult -ne $true -and $null -ne $PreviewCallback) {
+        & $PreviewCallback $InitialWpfColor
+    }
+    Remove-Variable -Name PickerContext -Scope Script -ErrorAction SilentlyContinue
+
+    if ($dialogResult -eq $true) {
+        return @{
+            Picked = $true
+            Color = $resultColor
+        }
+    }
+
+    return @{ Picked = $false }
+}
+
+#endregion
+#region Event Handlers
+
+$editFillButton.Add_Click({
+    $pick = Invoke-WpfColorPicker -InitialWpfColor $script:State.CurrentFill -OwnerWindow $window -PreviewCallback {
+        param($PreviewColor)
+        $script:State.CurrentFill = $PreviewColor
+        Sync-ColorUi
+    }
+    if ($pick.Picked) {
+        $script:State.CurrentFill = $pick.Color
+        Sync-ColorUi
+    }
+})
+
+$editBorderButton.Add_Click({
+    $pick = Invoke-WpfColorPicker -InitialWpfColor $script:State.CurrentBorder -OwnerWindow $window -PreviewCallback {
+        param($PreviewColor)
+        $script:State.CurrentBorder = $PreviewColor
+        Sync-ColorUi
+    }
+    if ($pick.Picked) {
+        $script:State.CurrentBorder = $pick.Color
+        Sync-ColorUi
+    }
+})
+
+$resetButton.Add_Click({
+    $script:State.CurrentFill = $script:DefaultFill
+    $script:State.CurrentBorder = $script:DefaultBorder
+    Sync-ColorUi
+})
+
+$cancelButton.Add_Click({
+    $script:State.CurrentFill = $script:State.InitialFill
+    $script:State.CurrentBorder = $script:State.InitialBorder
+    Sync-ColorUi
+    $window.Close()
+})
+
+$applyButton.Add_Click({
+    $applyResult = Set-SelectionColorsToSystem `
+        -FillColor $script:State.CurrentFill `
+        -BorderColor $script:State.CurrentBorder
+
+    if ($applyResult.Success) {
+        $script:State.InitialFill = $script:State.CurrentFill
+        $script:State.InitialBorder = $script:State.CurrentBorder
+        Sync-ColorUi
+        $statusText.Text = $applyResult.Message
+
+        [void][System.Windows.MessageBox]::Show(
+            $window,
+            $applyResult.Message,
+            'Selection Studio',
+            [System.Windows.MessageBoxButton]::OK,
+            [System.Windows.MessageBoxImage]::Information
+        )
+    }
+    else {
+        [void][System.Windows.MessageBox]::Show(
+            $window,
+            $applyResult.Message,
+            'Selection Studio - Error',
+            [System.Windows.MessageBoxButton]::OK,
+            [System.Windows.MessageBoxImage]::Error
+        )
+    }
+})
+
+$window.Add_Loaded({
+    Enable-DarkTitleBar -TargetWindow $window
+})
+
+#endregion
+
+$loadedColors = Read-SystemSelectionColors
+$script:State.InitialFill   = $loadedColors.Fill
+$script:State.InitialBorder = $loadedColors.Border
+$script:State.CurrentFill   = $loadedColors.Fill
+$script:State.CurrentBorder = $loadedColors.Border
+
+Sync-ColorUi
+[void]$window.ShowDialog()) {
+            Update-PickerFromHexField
+        }
+    })
     $hexBox.Add_LostFocus({ Update-PickerFromHexField })
 
     $acceptPickerButton.Add_Click({
