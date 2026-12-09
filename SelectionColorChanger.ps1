@@ -176,7 +176,7 @@ function Set-SelectionColorsToSystem {
         $applied = [SelectionStudioNative]::SetSysColors(2, $elements, $rgbRefs)
         if (-not $applied) {
             $nativeError = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-            $errorMessage = (New-Object ComponentModel.Win32Exception($nativeError)).Message
+            $errorMessage = ([System.ComponentModel.Win32Exception]::new($nativeError)).Message
             return @{
                 Success = $false
                 Message = "Registry values were saved, but Windows could not apply the system colors: $errorMessage (Win32 error $nativeError)."
