@@ -20,25 +20,10 @@ using System.Runtime.InteropServices;
 public static class SelectionStudioNative {
     public const int COLOR_HIGHLIGHT = 13;
     public const int COLOR_HOTLIGHT = 26;
-    public const int HWND_BROADCAST = 0xffff;
-    public const int WM_SETTINGCHANGE = 0x001A;
-    public const int WM_SYSCOLORCHANGE = 0x0015;
-    public const uint SMTO_ABORTIFHUNG = 0x0002;
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool SetSysColors(int cElements, int[] lpaElements, int[] lpaRgbValues);
-
-    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    public static extern IntPtr SendMessageTimeout(
-        IntPtr hWnd,
-        uint Msg,
-        UIntPtr wParam,
-        string lParam,
-        uint fuFlags,
-        uint uTimeout,
-        out UIntPtr lpdwResult
-    );
 
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -49,10 +34,8 @@ public static class SelectionStudioNative {
 }
 "@
 
-try {
+if (-not ('SelectionStudioNative' -as [type])) {
     Add-Type -TypeDefinition $win32Source -Language CSharp -ErrorAction Stop
-}
-catch {
 }
 
 $script:ColorsKeyPath = 'Control Panel\Colors'
@@ -190,38 +173,26 @@ function Set-SelectionColorsToSystem {
             [SelectionStudioNative]::ToColorRef($BorderColor.R, $BorderColor.G, $BorderColor.B)
         )
 
-        [void][SelectionStudioNative]::SetSysColors(2, $elements, $rgbRefs)
-
-        $msgResult = [UIntPtr]::Zero
-        [void][SelectionStudioNative]::SendMessageTimeout(
-            [IntPtr][SelectionStudioNative]::HWND_BROADCAST,
-            [SelectionStudioNative]::WM_SETTINGCHANGE,
-            [UIntPtr]::Zero,
-            'WindowMetrics',
-            [SelectionStudioNative]::SMTO_ABORTIFHUNG,
-            250,
-            [ref]$msgResult
-        )
-        [void][SelectionStudioNative]::SendMessageTimeout(
-            [IntPtr][SelectionStudioNative]::HWND_BROADCAST,
-            [SelectionStudioNative]::WM_SYSCOLORCHANGE,
-            [UIntPtr]::Zero,
-            $null,
-            [SelectionStudioNative]::SMTO_ABORTIFHUNG,
-            250,
-            [ref]$msgResult
-        )
+        $applied = [SelectionStudioNative]::SetSysColors(2, $elements, $rgbRefs)
+        if (-not $applied) {
+            $nativeError = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+            $errorMessage = (New-Object ComponentModel.Win32Exception($nativeError)).Message
+            return @{
+                Success = $false
+                Message = "Registry values were saved, but Windows could not apply the system colors: $errorMessage (Win32 error $nativeError)."
+            }
+        }
     }
     catch {
         return @{
-            Success = $true
-            Message = 'Saved to registry, but broadcasting system change notification encountered an issue.'
+            Success = $false
+            Message = "Registry values were saved, but applying the system colors failed: $($_.Exception.Message)"
         }
     }
 
     return @{
         Success = $true
-        Message = 'Saved to registry and sent system color notifications.'
+        Message = 'Colors were saved and applied to the current Windows session.'
     }
 }
 
