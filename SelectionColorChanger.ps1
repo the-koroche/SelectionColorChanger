@@ -7,7 +7,7 @@ param(
 #region Platform and initialization
 
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
-    [Console]::Error.WriteLine('Selection Studio is supported on Windows only.')
+    [Console]::Error.WriteLine('Selection Colors is supported on Windows only.')
     exit 1
 }
 
@@ -26,7 +26,7 @@ if (-not $HiddenRelaunch) {
         exit 0
     }
     catch {
-        [Console]::Error.WriteLine("Failed to start Selection Studio in hidden mode: $($_.Exception.Message)")
+        [Console]::Error.WriteLine("Failed to start Selection Colors in hidden mode: $($_.Exception.Message)")
         exit 1
     }
 }
@@ -291,7 +291,7 @@ function Set-SelectionColorsToSystem {
 [xml]$xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Selection Studio"
+        Title="Selection Colors"
         ShowInTaskbar="True"
         Width="680"
         Height="430"
@@ -399,7 +399,7 @@ function Set-SelectionColorsToSystem {
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,14">
-            <TextBlock Text="Selection Studio" FontSize="19" FontWeight="SemiBold"/>
+            <TextBlock Text="Selection Colors" FontSize="19" FontWeight="SemiBold"/>
             <TextBlock Text="Windows selection rectangle fill and outline colors"
                        FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"/>
         </StackPanel>
@@ -1023,7 +1023,11 @@ function Invoke-WpfColorPicker {
         $field.Add_LostFocus({ Update-PickerFromNumericFields -Mode 'HSV' })
     }
     $hexBox.Add_TextChanged({
-        if (-not $script:PickerContext.Updating -and $hexBox.Text -match '^#?([0-9A-Fa-f]{6})
+        if (-not $script:PickerContext.Updating -and $hexBox.Text -match '^#?([0-9A-Fa-f]{6})$') {
+            Update-PickerFromHexField
+        }
+    })
+    $hexBox.Add_LostFocus({ Update-PickerFromHexField })
 
     $acceptPickerButton.Add_Click({
         $pickerWindow.DialogResult = $true
@@ -1106,7 +1110,7 @@ $applyButton.Add_Click({
         [void][System.Windows.MessageBox]::Show(
             $window,
             $applyResult.Message,
-            'Selection Studio',
+            'Selection Colors',
             [System.Windows.MessageBoxButton]::OK,
             [System.Windows.MessageBoxImage]::Information
         )
@@ -1115,112 +1119,7 @@ $applyButton.Add_Click({
         [void][System.Windows.MessageBox]::Show(
             $window,
             $applyResult.Message,
-            'Selection Studio - Error',
-            [System.Windows.MessageBoxButton]::OK,
-            [System.Windows.MessageBoxImage]::Error
-        )
-    }
-})
-
-$window.Add_Loaded({
-    Enable-DarkTitleBar -TargetWindow $window
-})
-
-#endregion
-
-$loadedColors = Read-SystemSelectionColors
-$script:State.InitialFill   = $loadedColors.Fill
-$script:State.InitialBorder = $loadedColors.Border
-$script:State.CurrentFill   = $loadedColors.Fill
-$script:State.CurrentBorder = $loadedColors.Border
-
-Sync-ColorUi
-[void]$window.ShowDialog()) {
-            Update-PickerFromHexField
-        }
-    })
-    $hexBox.Add_LostFocus({ Update-PickerFromHexField })
-
-    $acceptPickerButton.Add_Click({
-        $pickerWindow.DialogResult = $true
-    })
-
-    $pickerWindow.Add_Loaded({
-        Enable-DarkTitleBar -TargetWindow $pickerWindow
-    })
-
-    Set-PickerColor -Color $InitialWpfColor
-    $dialogResult = $pickerWindow.ShowDialog()
-
-    $resultColor = $script:PickerContext.Color
-    Remove-Variable -Name PickerContext -Scope Script -ErrorAction SilentlyContinue
-
-    if ($dialogResult -eq $true) {
-        return @{
-            Picked = $true
-            Color = $resultColor
-        }
-    }
-
-    return @{ Picked = $false }
-}
-
-#endregion
-#region Event Handlers
-
-$editFillButton.Add_Click({
-    $pick = Invoke-WpfColorPicker -InitialWpfColor $script:State.CurrentFill -OwnerWindow $window
-    if ($pick.Picked) {
-        $script:State.CurrentFill = $pick.Color
-        Sync-ColorUi
-    }
-})
-
-$editBorderButton.Add_Click({
-    $pick = Invoke-WpfColorPicker -InitialWpfColor $script:State.CurrentBorder -OwnerWindow $window
-    if ($pick.Picked) {
-        $script:State.CurrentBorder = $pick.Color
-        Sync-ColorUi
-    }
-})
-
-$resetButton.Add_Click({
-    $script:State.CurrentFill = $script:DefaultFill
-    $script:State.CurrentBorder = $script:DefaultBorder
-    Sync-ColorUi
-})
-
-$cancelButton.Add_Click({
-    $script:State.CurrentFill = $script:State.InitialFill
-    $script:State.CurrentBorder = $script:State.InitialBorder
-    Sync-ColorUi
-    $window.Close()
-})
-
-$applyButton.Add_Click({
-    $applyResult = Set-SelectionColorsToSystem `
-        -FillColor $script:State.CurrentFill `
-        -BorderColor $script:State.CurrentBorder
-
-    if ($applyResult.Success) {
-        $script:State.InitialFill = $script:State.CurrentFill
-        $script:State.InitialBorder = $script:State.CurrentBorder
-        Sync-ColorUi
-        $statusText.Text = $applyResult.Message
-
-        [void][System.Windows.MessageBox]::Show(
-            $window,
-            $applyResult.Message,
-            'Selection Studio',
-            [System.Windows.MessageBoxButton]::OK,
-            [System.Windows.MessageBoxImage]::Information
-        )
-    }
-    else {
-        [void][System.Windows.MessageBox]::Show(
-            $window,
-            $applyResult.Message,
-            'Selection Studio - Error',
+            'Selection Colors - Error',
             [System.Windows.MessageBoxButton]::OK,
             [System.Windows.MessageBoxImage]::Error
         )
