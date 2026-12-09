@@ -766,7 +766,7 @@ function Invoke-WpfColorPicker {
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="H°" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
+                        <TextBlock Text="H (deg)" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
                         <TextBox x:Name="HueBox" Style="{StaticResource ValueBox}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
@@ -779,10 +779,10 @@ function Invoke-WpfColorPicker {
                     </StackPanel>
                 </Grid>
 
-                <TextBlock Text="HEX · sRGB" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                <TextBlock Text="HEX / sRGB" FontWeight="SemiBold" Margin="0,0,0,7"/>
                 <TextBox x:Name="HexBox" Style="{StaticResource ValueBox}" FontFamily="Consolas"
                          FontSize="14" MaxLength="7" Text="#000000"/>
-                <TextBlock Text="RGB: 0–255   ·   HSV: H 0–360, S/V 0–1"
+                <TextBlock Text="RGB: 0-255   |   HSV: H 0-360, S/V 0-1"
                            FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
             </StackPanel>
         </Grid>
@@ -1063,7 +1063,9 @@ $editFillButton.Add_Click({
     $pick = Invoke-WpfColorPicker -InitialWpfColor $script:State.CurrentFill -OwnerWindow $window -PreviewCallback {
         param($PreviewColor)
         $script:State.CurrentFill = $PreviewColor
-        Sync-ColorUi
+        $fillSwatchBrush.Color = $PreviewColor
+        $fillHexText.Text = Convert-WpfColorToHexString -Color $PreviewColor
+        $fillRgbText.Text = Convert-WpfColorToRgbString -Color $PreviewColor
     }
     if ($pick.Picked) {
         $script:State.CurrentFill = $pick.Color
@@ -1075,7 +1077,9 @@ $editBorderButton.Add_Click({
     $pick = Invoke-WpfColorPicker -InitialWpfColor $script:State.CurrentBorder -OwnerWindow $window -PreviewCallback {
         param($PreviewColor)
         $script:State.CurrentBorder = $PreviewColor
-        Sync-ColorUi
+        $borderSwatchBrush.Color = $PreviewColor
+        $borderHexText.Text = Convert-WpfColorToHexString -Color $PreviewColor
+        $borderRgbText.Text = Convert-WpfColorToRgbString -Color $PreviewColor
     }
     if ($pick.Picked) {
         $script:State.CurrentBorder = $pick.Color
