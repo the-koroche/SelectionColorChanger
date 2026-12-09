@@ -30,7 +30,7 @@ Run:
 powershell.exe -File .\SelectionColorChanger.ps1
 ```
 
-The script starts a hidden STA PowerShell process and opens the WPF application. No additional files, PowerShell 7, .NET SDK, or build step are required.
+The script starts a hidden STA PowerShell process and opens the WPF application. No additional files, SDK installation, or build step are required.
 
 ## System color mapping
 
