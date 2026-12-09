@@ -1,45 +1,12 @@
 #requires -Version 5.1
 
-param(
-    [switch]$HiddenRelaunch,
-    [switch]$ShowTerminal
-)
+param()
 
 #region Platform and initialization
 
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
     [Console]::Error.WriteLine('Selection Colors is supported on Windows only.')
     exit 1
-}
-
-if (-not $HiddenRelaunch) {
-    try {
-        $powershellPath = (Get-Process -Id $PID -ErrorAction Stop).Path
-        $relaunchArguments = @(
-            '-NoProfile'
-            '-STA'
-            '-File'
-            ('"{0}"' -f $PSCommandPath)
-            '-HiddenRelaunch'
-        )
-
-        if ($ShowTerminal) {
-            # Keep the caller's console attached. Start-Process -NoNewWindow
-            # inherits the current console streams, and -Wait keeps this
-            # PowerShell invocation alive until the WPF application exits.
-            $relaunchArguments += '-ShowTerminal'
-            $childProcess = Start-Process -FilePath $powershellPath -ArgumentList $relaunchArguments -NoNewWindow -Wait -PassThru -ErrorAction Stop
-            exit $childProcess.ExitCode
-        }
-        else {
-            Start-Process -FilePath $powershellPath -ArgumentList $relaunchArguments -WindowStyle Hidden -ErrorAction Stop
-            exit 0
-        }
-    }
-    catch {
-        [Console]::Error.WriteLine("Failed to start Selection Colors: $($_.Exception.Message)")
-        exit 1
-    }
 }
 
 $win32Source = @"
