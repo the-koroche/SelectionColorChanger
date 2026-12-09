@@ -2,7 +2,7 @@
 
 #region Platform and initialization
 
-if (-not [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::Windows)) {
+if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
     [Console]::Error.WriteLine('Selection Studio is supported on Windows only.')
     exit 1
 }
