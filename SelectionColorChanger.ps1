@@ -87,6 +87,12 @@ public static class SelectionStudioColorWheel {
                 else if (section < 5) { red = secondary; blue = chroma; }
                 else { red = chroma; blue = secondary; }
 
+                // Blend the pure hue with white so the wheel center is white.
+                double white = 1.0 - chroma;
+                red += white;
+                green += white;
+                blue += white;
+
                 int offset = y * stride + x * 4;
                 pixels[offset] = (byte)Math.Round(blue * 255.0);
                 pixels[offset + 1] = (byte)Math.Round(green * 255.0);
@@ -626,9 +632,9 @@ function Invoke-WpfColorPicker {
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Choose Color"
         Width="570"
-        Height="475"
+        Height="525"
         MinWidth="570"
-        MinHeight="475"
+        MinHeight="525"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Background="#1E1E1E"
@@ -825,6 +831,36 @@ function Invoke-WpfColorPicker {
     $wheelImage.Source = New-ColorWheelBitmap -Size 224
     $oldColorBrush.Color = $InitialWpfColor
 
+    # Create slider brushes once. Rebuilding gradient brushes on every mouse
+    # move caused avoidable allocations and UI-thread pauses.
+    $hueStops = [System.Windows.Media.GradientStopCollection]::new()
+    $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Red, 0.0))
+    $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Yellow, 1.0 / 6.0))
+    $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Lime, 2.0 / 6.0))
+    $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Cyan, 3.0 / 6.0))
+    $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Blue, 4.0 / 6.0))
+    $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Magenta, 5.0 / 6.0))
+    $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Red, 1.0))
+    $hueBrush = [System.Windows.Media.LinearGradientBrush]::new($hueStops, 0.0)
+
+    $saturationStops = [System.Windows.Media.GradientStopCollection]::new()
+    $saturationStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::White, 0.0))
+    $saturationStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Red, 1.0))
+    $saturationBrush = [System.Windows.Media.LinearGradientBrush]::new(
+        $saturationStops, [System.Windows.Point]::new(0, 0), [System.Windows.Point]::new(1, 0)
+    )
+
+    $valueStops = [System.Windows.Media.GradientStopCollection]::new()
+    $valueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Black, 0.0))
+    $valueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::White, 1.0))
+    $valueBrush = [System.Windows.Media.LinearGradientBrush]::new(
+        $valueStops, [System.Windows.Point]::new(0, 0), [System.Windows.Point]::new(1, 0)
+    )
+
+    $hueSlider.Background = $hueBrush
+    $saturationSlider.Background = $saturationBrush
+    $valueSlider.Background = $valueBrush
+
     function Set-PickerMarker {
         $angle = $script:PickerContext.Hue * [Math]::PI / 180.0
         $distance = $script:PickerContext.Saturation * $wheelRadius
@@ -856,23 +892,9 @@ function Invoke-WpfColorPicker {
         $fullValueColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation 1.0 -Value 1.0
         $saturationStartColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation 0.0 -Value $script:PickerContext.Value
         $saturationColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation 1.0 -Value $script:PickerContext.Value
-        $hueStops = [System.Windows.Media.GradientStopCollection]::new()
-        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Red, 0.0))
-        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Yellow, 1.0 / 6.0))
-        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Lime, 2.0 / 6.0))
-        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Cyan, 3.0 / 6.0))
-        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Blue, 4.0 / 6.0))
-        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Magenta, 5.0 / 6.0))
-        $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Red, 1.0))
-        $hueSlider.Background = [System.Windows.Media.LinearGradientBrush]::new($hueStops, 0.0)
-        $saturationSlider.Background = [System.Windows.Media.LinearGradientBrush]::new(
-            $saturationStartColor, $saturationColor,
-            [System.Windows.Point]::new(0, 0), [System.Windows.Point]::new(1, 0)
-        )
-        $valueSlider.Background = [System.Windows.Media.LinearGradientBrush]::new(
-            [System.Windows.Media.Colors]::Black, $fullValueColor,
-            [System.Windows.Point]::new(0, 0), [System.Windows.Point]::new(1, 0)
-        )
+        $saturationStops[0].Color = $saturationStartColor
+        $saturationStops[1].Color = $saturationColor
+        $valueStops[1].Color = $fullValueColor
 
         $hueSlider.Value = $script:PickerContext.Hue
         $saturationSlider.Value = $script:PickerContext.Saturation
