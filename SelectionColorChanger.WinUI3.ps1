@@ -27,6 +27,10 @@ if ($windowsBuild -lt 19045) {
     throw "Windows 10 22H2 (build 19045) or newer is required. Detected build: $windowsBuild."
 }
 
+if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne [Runtime.InteropServices.Architecture]::X64) {
+    throw 'The WinUI 3 edition currently targets x64 Windows.'
+}
+
 $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
 if ($null -eq $dotnet) {
     throw 'The .NET 8 SDK is required for the first launch. Install it from https://dotnet.microsoft.com/download/dotnet/8.0 and run this script again.'
