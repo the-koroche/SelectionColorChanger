@@ -120,7 +120,7 @@ internal static class Program
             var queue = DispatcherQueue.GetForCurrentThread();
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(queue));
-            _ = new App();
+            new App();
         });
     }
 }
@@ -238,8 +238,7 @@ public sealed class MainWindow : Window
         var apply = new Button
         {
             Content = "Apply",
-            MinWidth = 112,
-            Style = (Style)Application.Current.Resources["AccentButtonStyle"]
+            MinWidth = 112
         };
         apply.Click += async (_, _) => await ApplyAsync();
 
@@ -263,11 +262,13 @@ public sealed class MainWindow : Window
         Color color,
         Func<Color, System.Threading.Tasks.Task> onPick)
     {
-        var card = new StackPanel
+        var card = new StackPanel { Spacing = 9 };
+        var cardFrame = new Border
         {
-            Spacing = 9,
             Padding = new Thickness(16),
-            Background = new SolidColorBrush(Color.FromArgb(255, 39, 39, 42))
+            CornerRadius = new CornerRadius(9),
+            Background = new SolidColorBrush(Color.FromArgb(255, 39, 39, 42)),
+            Child = card
         };
 
         card.Children.Add(new TextBlock
@@ -296,10 +297,14 @@ public sealed class MainWindow : Window
             HorizontalAlignment = HorizontalAlignment.Left,
             MinWidth = 132
         };
-        change.Click += async (_, _) => await onPick(color);
+        change.Click += async (_, _) =>
+        {
+            var current = swatch.Background is SolidColorBrush brush ? brush.Color : color;
+            await onPick(current);
+        };
         card.Children.Add(change);
 
-        _root.Children.Add(card);
+        _root.Children.Add(cardFrame);
         UpdateColorCard(swatch, details, color);
         return (swatch, details);
     }
