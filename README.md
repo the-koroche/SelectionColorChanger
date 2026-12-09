@@ -24,7 +24,7 @@ A PowerShell + WPF desktop utility (**Selection Studio**) for viewing and custom
 Run the script in STA mode from PowerShell:
 
 ```powershell
-powershell.exe -STA -File .\SelectionColors.ps1
+powershell.exe -STA -File .\SelectionColorChanger.ps1
 
 ```
 
