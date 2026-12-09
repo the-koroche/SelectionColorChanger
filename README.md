@@ -9,18 +9,18 @@ It stores the selected RGB values in `HKCU\Control Panel\Colors` (`HotTrackingCo
 ## Features
 
 - Dark-mode WPF interface with an immersive dark title bar.
-- Custom color-wheel picker for fill and outline colors.
+- Standard Windows Forms color dialog for choosing colors.
 - Live HEX and RGB readouts.
 - Separate **Selection Color** (fill) and **Selection Outline** controls.
 - Reset, cancel, and apply actions.
 - Registry and Win32 error reporting.
-- Automatically relaunches the script in a hidden PowerShell process, so the console window and its taskbar button do not remain visible.
+- Automatically relaunches in a hidden STA PowerShell process, so the console window does not remain visible in the taskbar.
 
 ## Requirements
 
 - Windows 10 or Windows 11
 - Windows PowerShell 5.1+
-- STA mode (the script handles this automatically when launched normally)
+- STA mode (handled automatically when launched normally)
 
 ## Usage
 
@@ -30,7 +30,7 @@ Run:
 powershell.exe -File .\SelectionColorChanger.ps1
 ```
 
-The script starts a hidden STA PowerShell process and opens the WPF application. No additional files, SDK installation, or build step are required.
+The script relaunches itself in a hidden PowerShell process and opens the WPF application. No PowerShell 7, .NET SDK, or separate build step is required.
 
 ## System color mapping
 
