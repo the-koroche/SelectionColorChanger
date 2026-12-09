@@ -695,7 +695,7 @@ function Invoke-WpfColorPicker {
                 <Canvas x:Name="WheelCanvas" Width="224" Height="224" Background="Transparent">
                     <Image x:Name="WheelImage" Width="224" Height="224" IsHitTestVisible="False"/>
                     <Ellipse x:Name="WheelMarker" Width="14" Height="14"
-                             Stroke="White" StrokeThickness="2" Fill="#22000000"
+                             Stroke="#202020" StrokeThickness="2" Fill="#22FFFFFF"
                              IsHitTestVisible="False"/>
                 </Canvas>
                 <TextBlock Text="HUE" FontSize="10" Foreground="{StaticResource MutedBrush}"
