@@ -64,8 +64,6 @@ if (-not ('SelectionStudioNative' -as [type])) {
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
 
 if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
     Write-Error "Run this script in STA mode: powershell.exe -STA -File `"$PSCommandPath`""
@@ -142,16 +140,6 @@ function Convert-WpfColorToRgbString {
 function Convert-WpfColorToHexString {
     param([System.Windows.Media.Color]$Color)
     return ('#{0:X2}{1:X2}{2:X2}' -f $Color.R, $Color.G, $Color.B)
-}
-
-function Convert-WpfColorToDrawingColor {
-    param([System.Windows.Media.Color]$Color)
-    return [System.Drawing.Color]::FromArgb(255, [int]$Color.R, [int]$Color.G, [int]$Color.B)
-}
-
-function Convert-DrawingColorToWpfColor {
-    param([System.Drawing.Color]$Color)
-    return [System.Windows.Media.Color]::FromRgb([byte]$Color.R, [byte]$Color.G, [byte]$Color.B)
 }
 
 #endregion
@@ -594,28 +582,21 @@ function New-ColorWheelBitmap {
                 $hue = ([Math]::Atan2($dy, $dx) * 180.0 / [Math]::PI + 360.0) % 360.0
                 $saturation = [Math]::Min(1.0, $distance / $radius)
                 $color = Convert-HsvToWpfColor -Hue $hue -Saturation $saturation -Value 1.0
-                $pixels[($y * $Size) + $x] = [int](
-                    0xFF000000L -bor
-                    ([long]$color.R -shl 16) -bor
-                    ([long]$color.G -shl 8) -bor
-                    [long]$color.B
-                )
+                $pixels[($y * $Size) + $x] = -16777216 -bor
+                    ($color.R -shl 16) -bor
+                    ($color.G -shl 8) -bor
+                    $color.B
             }
         }
     }
 
-    $bitmap = New-Object System.Windows.Media.Imaging.WriteableBitmap(
-        $Size,
-        $Size,
-        96,
-        96,
-        [System.Windows.Media.PixelFormats]::Bgra32,
-        $null
+    $bitmap = [System.Windows.Media.Imaging.WriteableBitmap]::new(
+        $Size, $Size, 96, 96, [System.Windows.Media.PixelFormats]::Bgra32, $null
     )
     $bitmap.Lock()
     try {
         [Runtime.InteropServices.Marshal]::Copy($pixels, 0, $bitmap.BackBuffer, $pixels.Length)
-        $bitmap.AddDirtyRect((New-Object System.Windows.Int32Rect(0, 0, $Size, $Size)))
+        $bitmap.AddDirtyRect([System.Windows.Int32Rect]::new(0, 0, $Size, $Size))
     }
     finally {
         $bitmap.Unlock()
