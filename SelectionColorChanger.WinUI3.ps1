@@ -328,7 +328,7 @@ public sealed class MainWindow : Window
             Color = initial,
             IsAlphaEnabled = false,
             IsColorPreviewVisible = true,
-            IsMoreButtonEnabled = true,
+            IsMoreButtonVisible = true,
             ColorSpectrumShape = ColorSpectrumShape.Ring,
             MinWidth = 330
         };
