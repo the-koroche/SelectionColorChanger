@@ -1,7 +1,8 @@
 #requires -Version 5.1
 
 param(
-    [switch]$HiddenRelaunch
+    [switch]$HiddenRelaunch,
+    [switch]$ShowTerminal
 )
 
 #region Platform and initialization
@@ -22,11 +23,21 @@ if (-not $HiddenRelaunch) {
             '-HiddenRelaunch'
         )
 
-        Start-Process -FilePath $powershellPath -ArgumentList $relaunchArguments -WindowStyle Hidden -ErrorAction Stop
-        exit 0
+        if ($ShowTerminal) {
+            # Keep the caller's console attached. Start-Process -NoNewWindow
+            # inherits the current console streams, and -Wait keeps this
+            # PowerShell invocation alive until the WPF application exits.
+            $relaunchArguments += '-ShowTerminal'
+            $childProcess = Start-Process -FilePath $powershellPath -ArgumentList $relaunchArguments -NoNewWindow -Wait -PassThru -ErrorAction Stop
+            exit $childProcess.ExitCode
+        }
+        else {
+            Start-Process -FilePath $powershellPath -ArgumentList $relaunchArguments -WindowStyle Hidden -ErrorAction Stop
+            exit 0
+        }
     }
     catch {
-        [Console]::Error.WriteLine("Failed to start Selection Colors in hidden mode: $($_.Exception.Message)")
+        [Console]::Error.WriteLine("Failed to start Selection Colors: $($_.Exception.Message)")
         exit 1
     }
 }
