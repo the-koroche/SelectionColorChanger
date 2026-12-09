@@ -165,13 +165,14 @@ public sealed class MainWindow : Window
         Title = "Selection Colors";
 
         var scroll = new ScrollViewer();
-        _root = new StackPanel
+        var page = new Grid
         {
             Padding = new Thickness(24),
-            Spacing = 16,
             RequestedTheme = ElementTheme.Dark
         };
-        scroll.Content = _root;
+        _root = new StackPanel { Spacing = 16 };
+        page.Children.Add(_root);
+        scroll.Content = page;
         Content = scroll;
 
         _root.Children.Add(new TextBlock
