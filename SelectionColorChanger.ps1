@@ -46,6 +46,10 @@ public static class SelectionStudioNative {
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
     public static int ToColorRef(byte r, byte g, byte b) {
         return r | (g << 8) | (b << 16);
     }
@@ -235,6 +239,7 @@ function Set-SelectionColorsToSystem {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Selection Studio"
+        ShowInTaskbar="True"
         Width="680"
         Height="430"
         MinWidth="580"
@@ -472,6 +477,11 @@ function Enable-DarkTitleBar {
                 [ref]$attrVal,
                 4
             )
+
+            # The hidden PowerShell relaunch can affect the first native show request.
+            # Explicitly show the WPF window after it has loaded so its taskbar button
+            # is created immediately rather than waiting for user interaction.
+            [void][SelectionStudioNative]::ShowWindow($interop.Handle, 5)
         }
     }
     catch {
