@@ -811,20 +811,22 @@ function Invoke-WpfColorPicker {
     $hexBox = $pickerWindow.FindName('HexBox')
     $acceptPickerButton = $pickerWindow.FindName('AcceptPickerButton')
 
-    $pickerColor = $InitialWpfColor
     $initialHsv = Convert-WpfColorToHsv -Color $InitialWpfColor
-    $pickerHue = [double]$initialHsv.H
-    $pickerSaturation = [double]$initialHsv.S
-    $pickerValue = [double]$initialHsv.V
-    $pickerUpdating = $false
+    $script:PickerContext = @{
+        Color = $InitialWpfColor
+        Hue = [double]$initialHsv.H
+        Saturation = [double]$initialHsv.S
+        Value = [double]$initialHsv.V
+        Updating = $false
+    }
     $wheelRadius = 104.0
 
     $wheelImage.Source = New-ColorWheelBitmap -Size 224
     $oldColorBrush.Color = $InitialWpfColor
 
     function Set-PickerMarker {
-        $angle = $pickerHue * [Math]::PI / 180.0
-        $distance = $pickerSaturation * $wheelRadius
+        $angle = $script:PickerContext.Hue * [Math]::PI / 180.0
+        $distance = $script:PickerContext.Saturation * $wheelRadius
         $x = 112.0 + ([Math]::Cos($angle) * $distance) - 7.0
         $y = 112.0 + ([Math]::Sin($angle) * $distance) - 7.0
         [System.Windows.Controls.Canvas]::SetLeft($wheelMarker, $x)
@@ -837,23 +839,23 @@ function Invoke-WpfColorPicker {
             [bool]$UpdateSlider = $true
         )
 
-        $pickerColor = $Color
+        $script:PickerContext.Color = $Color
         $hsv = Convert-WpfColorToHsv -Color $Color
-        $pickerHue = [double]$hsv.H
-        $pickerSaturation = [double]$hsv.S
-        $pickerValue = [double]$hsv.V
+        $script:PickerContext.Hue = [double]$hsv.H
+        $script:PickerContext.Saturation = [double]$hsv.S
+        $script:PickerContext.Value = [double]$hsv.V
 
         $newColorBrush.Color = $Color
         $redBox.Text = [string]$Color.R
         $greenBox.Text = [string]$Color.G
         $blueBox.Text = [string]$Color.B
-        $hueBox.Text = $pickerHue.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
-        $saturationBox.Text = $pickerSaturation.ToString('0.000', [Globalization.CultureInfo]::InvariantCulture)
-        $brightnessBox.Text = $pickerValue.ToString('0.000', [Globalization.CultureInfo]::InvariantCulture)
+        $hueBox.Text = $script:PickerContext.Hue.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
+        $saturationBox.Text = $script:PickerContext.Saturation.ToString('0.000', [Globalization.CultureInfo]::InvariantCulture)
+        $brightnessBox.Text = $script:PickerContext.Value.ToString('0.000', [Globalization.CultureInfo]::InvariantCulture)
         $hexBox.Text = Convert-WpfColorToHexString -Color $Color
 
-        $fullValueColor = Convert-HsvToWpfColor -Hue $pickerHue -Saturation $pickerSaturation -Value 1.0
-        $valueSlider.Background = New-Object System.Windows.Media.LinearGradientBrush(
+        $fullValueColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation $script:PickerContext.Saturation -Value 1.0
+        $valueSlider.Background = [System.Windows.Media.LinearGradientBrush]::new(
             [System.Windows.Media.Colors]::Black,
             $fullValueColor,
             [System.Windows.Point]::new(0, 0),
@@ -863,9 +865,9 @@ function Invoke-WpfColorPicker {
         Set-PickerMarker
 
         if ($UpdateSlider) {
-            $pickerUpdating = $true
-            $valueSlider.Value = $pickerValue
-            $pickerUpdating = $false
+            $script:PickerContext.Updating = $true
+            $valueSlider.Value = $script:PickerContext.Value
+            $script:PickerContext.Updating = $false
         }
     }
 
@@ -882,46 +884,51 @@ function Invoke-WpfColorPicker {
             $distance = $wheelRadius
         }
 
-        $pickerHue = ([Math]::Atan2($dy, $dx) * 180.0 / [Math]::PI + 360.0) % 360.0
-        $pickerSaturation = [Math]::Min(1.0, $distance / $wheelRadius)
-        $selected = Convert-HsvToWpfColor -Hue $pickerHue -Saturation $pickerSaturation -Value $pickerValue
+        $script:PickerContext.Hue = ([Math]::Atan2($dy, $dx) * 180.0 / [Math]::PI + 360.0) % 360.0
+        $script:PickerContext.Saturation = [Math]::Min(1.0, $distance / $wheelRadius)
+        $selected = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation $script:PickerContext.Saturation -Value $script:PickerContext.Value
         Set-PickerColor -Color $selected
     }
 
     function Update-PickerFromNumericFields {
-        $r = 0
-        $g = 0
-        $b = 0
-        $rgbValid = [int]::TryParse($redBox.Text, [ref]$r) -and
-                    [int]::TryParse($greenBox.Text, [ref]$g) -and
-                    [int]::TryParse($blueBox.Text, [ref]$b)
+        param([ValidateSet('RGB', 'HSV')][string]$Mode)
 
-        if ($rgbValid) {
-            $r = [Math]::Max(0, [Math]::Min(255, $r))
-            $g = [Math]::Max(0, [Math]::Min(255, $g))
-            $b = [Math]::Max(0, [Math]::Min(255, $b))
-            Set-PickerColor -Color ([System.Windows.Media.Color]::FromRgb([byte]$r, [byte]$g, [byte]$b))
-            return
+        if ($Mode -eq 'RGB') {
+            $r = 0
+            $g = 0
+            $b = 0
+            $valid = [int]::TryParse($redBox.Text, [ref]$r) -and
+                     [int]::TryParse($greenBox.Text, [ref]$g) -and
+                     [int]::TryParse($blueBox.Text, [ref]$b)
+
+            if ($valid) {
+                $r = [Math]::Max(0, [Math]::Min(255, $r))
+                $g = [Math]::Max(0, [Math]::Min(255, $g))
+                $b = [Math]::Max(0, [Math]::Min(255, $b))
+                Set-PickerColor -Color ([System.Windows.Media.Color]::FromRgb([byte]$r, [byte]$g, [byte]$b))
+                return
+            }
+        }
+        else {
+            $h = 0.0
+            $s = 0.0
+            $v = 0.0
+            $culture = [Globalization.CultureInfo]::InvariantCulture
+            $styles = [Globalization.NumberStyles]::Float
+            $valid = [double]::TryParse($hueBox.Text, $styles, $culture, [ref]$h) -and
+                     [double]::TryParse($saturationBox.Text, $styles, $culture, [ref]$s) -and
+                     [double]::TryParse($brightnessBox.Text, $styles, $culture, [ref]$v)
+
+            if ($valid) {
+                $h = [Math]::Max(0.0, [Math]::Min(360.0, $h))
+                $s = [Math]::Max(0.0, [Math]::Min(1.0, $s))
+                $v = [Math]::Max(0.0, [Math]::Min(1.0, $v))
+                Set-PickerColor -Color (Convert-HsvToWpfColor -Hue $h -Saturation $s -Value $v)
+                return
+            }
         }
 
-        $h = 0.0
-        $s = 0.0
-        $v = 0.0
-        $culture = [Globalization.CultureInfo]::InvariantCulture
-        $styles = [Globalization.NumberStyles]::Float
-        $hsvValid = [double]::TryParse($hueBox.Text, $styles, $culture, [ref]$h) -and
-                    [double]::TryParse($saturationBox.Text, $styles, $culture, [ref]$s) -and
-                    [double]::TryParse($brightnessBox.Text, $styles, $culture, [ref]$v)
-
-        if ($hsvValid) {
-            $h = [Math]::Max(0.0, [Math]::Min(360.0, $h))
-            $s = [Math]::Max(0.0, [Math]::Min(1.0, $s))
-            $v = [Math]::Max(0.0, [Math]::Min(1.0, $v))
-            Set-PickerColor -Color (Convert-HsvToWpfColor -Hue $h -Saturation $s -Value $v)
-            return
-        }
-
-        Set-PickerColor -Color $pickerColor
+        Set-PickerColor -Color $script:PickerContext.Color
     }
 
     function Update-PickerFromHexField {
@@ -935,7 +942,7 @@ function Invoke-WpfColorPicker {
             Set-PickerColor -Color $color
         }
         else {
-            Set-PickerColor -Color $pickerColor
+            Set-PickerColor -Color $script:PickerContext.Color
         }
     }
 
@@ -955,20 +962,22 @@ function Invoke-WpfColorPicker {
     })
 
     $valueSlider.Add_ValueChanged({
-        if (-not $pickerUpdating) {
-            $pickerValue = [double]$valueSlider.Value
-            Set-PickerColor -Color (Convert-HsvToWpfColor -Hue $pickerHue -Saturation $pickerSaturation -Value $pickerValue) -UpdateSlider:$false
+        if (-not $script:PickerContext.Updating) {
+            $script:PickerContext.Value = [double]$valueSlider.Value
+            Set-PickerColor -Color (Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation $script:PickerContext.Saturation -Value $script:PickerContext.Value) -UpdateSlider:$false
         }
     })
 
-    foreach ($field in @($redBox, $greenBox, $blueBox, $hueBox, $saturationBox, $brightnessBox)) {
-        $field.Add_LostFocus({ Update-PickerFromNumericFields })
+    foreach ($field in @($redBox, $greenBox, $blueBox)) {
+        $field.Add_LostFocus({ Update-PickerFromNumericFields -Mode 'RGB' })
+    }
+    foreach ($field in @($hueBox, $saturationBox, $brightnessBox)) {
+        $field.Add_LostFocus({ Update-PickerFromNumericFields -Mode 'HSV' })
     }
     $hexBox.Add_LostFocus({ Update-PickerFromHexField })
 
     $acceptPickerButton.Add_Click({
         $pickerWindow.DialogResult = $true
-        $pickerWindow.Close()
     })
 
     $pickerWindow.Add_Loaded({
@@ -978,10 +987,13 @@ function Invoke-WpfColorPicker {
     Set-PickerColor -Color $InitialWpfColor
     $dialogResult = $pickerWindow.ShowDialog()
 
+    $resultColor = $script:PickerContext.Color
+    Remove-Variable -Name PickerContext -Scope Script -ErrorAction SilentlyContinue
+
     if ($dialogResult -eq $true) {
         return @{
             Picked = $true
-            Color = $pickerColor
+            Color = $resultColor
         }
     }
 
