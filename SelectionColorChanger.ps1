@@ -1,10 +1,34 @@
 #requires -Version 5.1
 
+param(
+    [switch]$HiddenRelaunch
+)
+
 #region Platform and initialization
 
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
     [Console]::Error.WriteLine('Selection Studio is supported on Windows only.')
     exit 1
+}
+
+if (-not $HiddenRelaunch) {
+    try {
+        $powershellPath = (Get-Process -Id $PID -ErrorAction Stop).Path
+        $relaunchArguments = @(
+            '-NoProfile'
+            '-STA'
+            '-File'
+            ('"{0}"' -f $PSCommandPath)
+            '-HiddenRelaunch'
+        )
+
+        Start-Process -FilePath $powershellPath -ArgumentList $relaunchArguments -WindowStyle Hidden -ErrorAction Stop
+        exit 0
+    }
+    catch {
+        [Console]::Error.WriteLine("Failed to start Selection Studio in hidden mode: $($_.Exception.Message)")
+        exit 1
+    }
 }
 
 $win32Source = @"
@@ -15,13 +39,6 @@ public static class SelectionStudioNative {
     public const int COLOR_HIGHLIGHT = 13;
     public const int COLOR_HOTLIGHT = 26;
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-
-    [DllImport("kernel32.dll")]
-    public static extern IntPtr GetConsoleWindow();
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool SetSysColors(int cElements, int[] lpaElements, int[] lpaRgbValues);
@@ -39,10 +56,6 @@ if (-not ('SelectionStudioNative' -as [type])) {
     Add-Type -TypeDefinition $win32Source -Language CSharp -ErrorAction Stop
 }
 
-$consoleWindow = [SelectionStudioNative]::GetConsoleWindow()
-if ($consoleWindow -ne [IntPtr]::Zero) {
-    [void][SelectionStudioNative]::ShowWindow($consoleWindow, 0)
-}
 
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName PresentationCore
