@@ -71,7 +71,14 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 public static class SelectionStudioColorWheel {
+    private static BitmapSource cachedBitmap;
+    private static int cachedSize;
+
     public static BitmapSource Create(int size) {
+        lock (typeof(SelectionStudioColorWheel)) {
+            if (cachedBitmap != null && cachedSize == size) return cachedBitmap;
+        }
+
         int stride = size * 4;
         byte[] pixels = new byte[size * stride];
         double center = (size - 1) / 2.0;
@@ -110,6 +117,10 @@ public static class SelectionStudioColorWheel {
             size, size, 96, 96, PixelFormats.Bgra32, null, pixels, stride
         );
         bitmap.Freeze();
+        lock (typeof(SelectionStudioColorWheel)) {
+            cachedBitmap = bitmap;
+            cachedSize = size;
+        }
         return bitmap;
     }
 }
@@ -865,6 +876,7 @@ function Invoke-WpfColorPicker {
         $hexBox.Text = Convert-WpfColorToHexString -Color $Color
 
         $fullValueColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation 1.0 -Value 1.0
+        $saturationStartColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation 0.0 -Value $script:PickerContext.Value
         $saturationColor = Convert-HsvToWpfColor -Hue $script:PickerContext.Hue -Saturation 1.0 -Value $script:PickerContext.Value
         $hueStops = [System.Windows.Media.GradientStopCollection]::new()
         $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Red, 0.0))
@@ -876,7 +888,7 @@ function Invoke-WpfColorPicker {
         $hueStops.Add([System.Windows.Media.GradientStop]::new([System.Windows.Media.Colors]::Red, 1.0))
         $hueSlider.Background = [System.Windows.Media.LinearGradientBrush]::new($hueStops, 0.0)
         $saturationSlider.Background = [System.Windows.Media.LinearGradientBrush]::new(
-            [System.Windows.Media.Colors]::Gray, $saturationColor,
+            $saturationStartColor, $saturationColor,
             [System.Windows.Point]::new(0, 0), [System.Windows.Point]::new(1, 0)
         )
         $valueSlider.Background = [System.Windows.Media.LinearGradientBrush]::new(
@@ -970,7 +982,7 @@ function Invoke-WpfColorPicker {
         }
     }
 
-    $wheelCanvas.Add_MouseLeftButtonDown({
+    $wheelCanvas.Add_PreviewMouseLeftButtonDown({
         Set-PickerWheelPosition -Position $_.GetPosition($wheelCanvas)
         [void]$wheelCanvas.CaptureMouse()
     })
