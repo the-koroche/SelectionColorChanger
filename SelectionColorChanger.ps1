@@ -1097,9 +1097,7 @@ $cancelButton.Add_Click({
 })
 
 $applyButton.Add_Click({
-    $applyResult = Set-SelectionColorsToSystem `
-        -FillColor $script:State.CurrentFill `
-        -BorderColor $script:State.CurrentBorder
+    $applyResult = Set-SelectionColorsToSystem -FillColor $script:State.CurrentFill -BorderColor $script:State.CurrentBorder
 
     if ($applyResult.Success) {
         $script:State.InitialFill = $script:State.CurrentFill
@@ -1107,18 +1105,18 @@ $applyButton.Add_Click({
         Sync-ColorUi
         $statusText.Text = $applyResult.Message
 
-        [void][System.Windows.MessageBox]::Show(
+        $messageBoxResult = [System.Windows.MessageBox]::Show(
             $window,
-            $applyResult.Message,
+            [string]$applyResult.Message,
             'Selection Colors',
             [System.Windows.MessageBoxButton]::OK,
             [System.Windows.MessageBoxImage]::Information
         )
     }
     else {
-        [void][System.Windows.MessageBox]::Show(
+        $messageBoxResult = [System.Windows.MessageBox]::Show(
             $window,
-            $applyResult.Message,
+            [string]$applyResult.Message,
             'Selection Colors - Error',
             [System.Windows.MessageBoxButton]::OK,
             [System.Windows.MessageBoxImage]::Error
