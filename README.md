@@ -41,7 +41,7 @@ The C# application source and project definition are embedded in `SelectionColor
 It restores and builds a self-contained WinUI 3 application, then caches the result there. No separate C# source file, project file, DLL, or EXE needs to be downloaded from this repository.
 
 **Requirements**
-- Windows 10 22H2 (build 19045) or Windows 11
+- x64 Windows 10 22H2 (build 19045) or Windows 11
 - PowerShell 7
 - .NET 8 SDK (needed to build the embedded application on first launch)
 - Internet access on first launch to restore the Windows App SDK NuGet package
