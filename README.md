@@ -2,7 +2,7 @@
 
 A PowerShell + WPF desktop utility (**Selection Studio**) for viewing and customizing the Windows selection rectangle fill and outline colors. It stores the selected RGB values in `HKCU\Control Panel\Colors` (`HotTrackingColor` and `Hilight`) and applies them to the current Windows session with `SetSysColors`.
 
-> **Note:** This script was created with the help of **Gemini**.
+> **Note:** This script was created with the help of **Gemini** and **ChatGPT**.
 
 ## Features
 
