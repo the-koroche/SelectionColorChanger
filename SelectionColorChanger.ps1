@@ -1,15 +1,9 @@
 #requires -Version 5.1
 
-#region Initialization
+#region Platform and initialization
 
-Add-Type -AssemblyName PresentationFramework
-Add-Type -AssemblyName PresentationCore
-Add-Type -AssemblyName WindowsBase
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-
-if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
-    Write-Error "Run this script in STA mode: powershell.exe -STA -File `"$PSCommandPath`""
+if (-not [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::Windows)) {
+    [Console]::Error.WriteLine('Selection Studio is supported on Windows only.')
     exit 1
 }
 
@@ -21,6 +15,13 @@ public static class SelectionStudioNative {
     public const int COLOR_HIGHLIGHT = 13;
     public const int COLOR_HOTLIGHT = 26;
     public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
+    [DllImport("kernel32.dll")]
+    public static extern IntPtr GetConsoleWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool SetSysColors(int cElements, int[] lpaElements, int[] lpaRgbValues);
@@ -38,6 +39,24 @@ if (-not ('SelectionStudioNative' -as [type])) {
     Add-Type -TypeDefinition $win32Source -Language CSharp -ErrorAction Stop
 }
 
+$consoleWindow = [SelectionStudioNative]::GetConsoleWindow()
+if ($consoleWindow -ne [IntPtr]::Zero) {
+    [void][SelectionStudioNative]::ShowWindow($consoleWindow, 0)
+}
+
+Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName WindowsBase
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+
+if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
+    Write-Error "Run this script in STA mode: powershell.exe -STA -File `"$PSCommandPath`""
+    exit 1
+}
+
+#endregion
+#region Registry
 $script:ColorsKeyPath = 'Control Panel\Colors'
 # HotTrackingColor -> Selection Color (fill), Hilight -> Selection Outline (border)
 $script:DefaultFill   = [System.Windows.Media.Color]::FromRgb(0, 102, 204)
